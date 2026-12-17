@@ -17,7 +17,8 @@ export async function api(path, { method = 'GET', body, form } = {}) {
     headers['Content-Type'] = 'application/json'
     payload = JSON.stringify(body)
   }
-  const res = await fetch(`/api${path}`, { method, headers, body: payload, credentials: 'same-origin' })
+  const apiPath = `/api${path}`
+  const res = await fetch(`${import.meta.env.VITE_API_URL || ''}${apiPath}`, { method, headers, body: payload, credentials: 'same-origin' })
   if (res.status === 204) return null
   const data = await res.json().catch(() => null)
   if (!res.ok) {
