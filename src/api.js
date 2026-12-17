@@ -22,7 +22,10 @@ export async function api(path, { method = 'GET', body, form } = {}) {
   if (res.status === 204) return null
   const data = await res.json().catch(() => null)
   if (!res.ok) {
-    if (res.status === 401 && !path.startsWith('/auth/')) window.dispatchEvent(new Event(LOGGED_OUT_EVENT))
+    const isAuthSubmission = path === '/auth/login' || path === '/auth/register'
+    if (res.status === 401 && !isAuthSubmission) {
+      window.dispatchEvent(new Event(LOGGED_OUT_EVENT))
+    }
     throw new ApiError(data?.error || `Request failed (${res.status})`, res.status)
   }
   // The backend answers {"message": "...", "data": ...} (utils.SuccessResponse): return just the data.
