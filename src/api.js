@@ -1,10 +1,11 @@
 // Tiny fetch wrapper for the HireBoat Go API. The login is an HttpOnly cookie, sent automatically.
 //
-// Production (Vercel): leave VITE_API_URL empty. vercel.json proxies /api/* to the Render backend, so the
-// browser only talks to the Vercel domain – no CORS, and the login cookie is a normal first-party cookie.
-// Set VITE_API_URL (e.g. https://hireboat-jobhunter.onrender.com) only if you call the backend directly;
-// the backend then needs ALLOWED_ORIGINS and COOKIE_SAMESITE=none (see backend/.env.example).
-const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '')
+// Always same-origin "/api/...":
+//  - local development: vite.config.js proxies /api to the Go backend on :8082
+//  - Vercel: vercel.json proxies /api/* to the Render backend
+// The browser therefore only talks to the frontend's own domain: no CORS, and the login cookie works.
+// (Don't call the Render URL directly from the browser – it is another site, so CORS and cookies break.)
+const API_BASE = ''
 
 export class ApiError extends Error {
   constructor(message, status) {
@@ -35,8 +36,7 @@ export async function api(path, { method = 'GET', body, form } = {}) {
 
   let res
   try {
-    // 'include' sends the login cookie also when VITE_API_URL points to another domain.
-    res = await fetch(`${API_BASE}/api${path}`, { method, headers, body: payload, credentials: 'include' })
+    res = await fetch(`${API_BASE}/api${path}`, { method, headers, body: payload, credentials: 'same-origin' })
   } catch {
     throw new ApiError("Can't reach the HireBoat backend (it may be starting up – try again in a minute).", 0)
   }

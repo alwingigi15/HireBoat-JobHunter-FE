@@ -114,14 +114,13 @@ export default function App() {
       setError('')
       await refreshMe()
     } catch (e) {
-      if (e.status === 401) {
-        setUser(null)
-        setError('')
-      } else {
-        setError(e.message)
-      }
+      // 401 = not logged in. Backend not reachable (status 0) → still show the login page;
+      // the error is shown as a message, and logging in tells you if the backend is still down.
+      setUser(null)
+      setError('')
+      if (e.status !== 401) toast(e.message, 'err')
     }
-  }, [refreshMe])
+  }, [refreshMe, toast])
 
   useEffect(() => { checkLogin() }, [checkLogin])
 
