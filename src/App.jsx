@@ -149,7 +149,8 @@ export default function App() {
       <div className="center-screen">
         <div className="card" style={{ maxWidth: 460 }}>
           <h3>Can't reach the HireBoat backend</h3>
-          <p className="muted">Start it first: open a terminal in <code>backend</code> and run <code>go run .</code>, then refresh this page.</p>
+          <p className="muted">{error}</p>
+          <p className="muted small">Running locally? Start it with <code>go run .</code> in <code>backend</code>. On Render's free plan the backend sleeps when idle and needs up to a minute to wake up.</p>
           <button className="btn primary" onClick={checkLogin}>Retry</button>
         </div>
       </div>
