@@ -326,3 +326,14 @@ table.sheet td .btn { margin-right: 2px; }
 /* ---------- Logo ---------- */
 .logo-svg { flex: none; display: block; border-radius: 8px; }
 .brand-title { display: flex; align-items: center; gap: 12px; }
+
+/* ---------- login / register ---------- */
+.auth-screen { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 24px; }
+.auth-brand { display: flex; align-items: center; gap: 12px; font-size: 28px; font-weight: 700; }
+.auth-card { width: min(400px, 100%); padding: 26px; gap: 18px; }
+.auth-card h2 { margin: 0; }
+.auth-card p { margin: 6px 0 0; }
+.auth-foot { margin: 0; font-size: 14px; }
+.sidebar-foot .me { justify-content: space-between; }
+.me-info { display: flex; gap: 10px; align-items: center; min-width: 0; }
+.me-info > div { min-width: 0; }

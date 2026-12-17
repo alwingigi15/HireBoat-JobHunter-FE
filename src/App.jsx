@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
-import { Navigate, NavLink, Route, Routes } from 'react-router-dom'
-import { api } from './api'
+import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
+import { api, LOGGED_OUT_EVENT } from './api'
+import Login from './pages/Login.jsx'
+import Register from './pages/Register.jsx'
 import Welcome from './pages/Welcome.jsx'
 import Dashboard from './pages/Dashboard.jsx'
 import Jobs from './pages/Jobs.jsx'
@@ -34,7 +36,7 @@ const NAV = [
 ]
 
 function Layout({ children }) {
-  const { me } = useApp()
+  const { me, user, logout } = useApp()
   return (
     <div className="shell">
       <aside className="sidebar">
@@ -48,11 +50,14 @@ function Layout({ children }) {
         </nav>
         <div className="sidebar-foot">
           <div className="me">
-            <span className="avatar">{(me?.name || 'Y')[0].toUpperCase()}</span>
-            <div>
-              <div className="me-name">{me?.name || 'Your profile'}</div>
-              <div className="muted small">{me?.email || 'Add your details in Settings'}</div>
+            <div className="me-info">
+              <span className="avatar">{(me?.name || user?.name || 'Y')[0].toUpperCase()}</span>
+              <div>
+                <div className="me-name">{me?.name || user?.name || 'Your profile'}</div>
+                <div className="muted small">{user?.email}</div>
+              </div>
             </div>
+            <button className="btn ghost small" onClick={logout} title="Log out">Log out</button>
           </div>
         </div>
       </aside>
@@ -61,7 +66,28 @@ function Layout({ children }) {
   )
 }
 
+// Shown when you're not logged in. After login/register you land on the page you tried to open.
+function AuthRoutes({ onAuth }) {
+  const location = useLocation()
+  const from = location.state?.from
+  return (
+    <Routes>
+      <Route path="/login" element={<Login onAuth={onAuth} />} />
+      <Route path="/register" element={<Register onAuth={onAuth} />} />
+      <Route path="*" element={<Navigate to="/login" replace state={{ from: from || location.pathname }} />} />
+    </Routes>
+  )
+}
+
+// After logging in, /login and /register send you on to the page you originally opened.
+function AfterAuth() {
+  const from = useLocation().state?.from
+  const ok = from && !['/login', '/register'].includes(from)
+  return <Navigate to={ok ? from : '/jobs'} replace />
+}
+
 export default function App() {
+  const [user, setUser] = useState(undefined) // undefined = checking, null = logged out
   const [me, setMe] = useState(null)
   const [error, setError] = useState('')
   const [toasts, setToasts] = useState([])
@@ -77,11 +103,46 @@ export default function App() {
       setMe(await api('/me'))
       setError('')
     } catch (e) {
-      setError(e.message)
+      if (e.status !== 401) setError(e.message)
     }
   }, [])
 
-  useEffect(() => { refreshMe() }, [refreshMe])
+  // Who is logged in? (401 = nobody → login page)
+  const checkLogin = useCallback(async () => {
+    try {
+      setUser(await api('/auth/user'))
+      setError('')
+      await refreshMe()
+    } catch (e) {
+      if (e.status === 401) {
+        setUser(null)
+        setError('')
+      } else {
+        setError(e.message)
+      }
+    }
+  }, [refreshMe])
+
+  useEffect(() => { checkLogin() }, [checkLogin])
+
+  // Session expired while using the app → back to the login page.
+  useEffect(() => {
+    const onLoggedOut = () => { setUser(null); setMe(null) }
+    window.addEventListener(LOGGED_OUT_EVENT, onLoggedOut)
+    return () => window.removeEventListener(LOGGED_OUT_EVENT, onLoggedOut)
+  }, [])
+
+  const onAuth = useCallback(async (u) => {
+    setMe(null)
+    setUser(u)
+    await refreshMe()
+  }, [refreshMe])
+
+  const logout = useCallback(async () => {
+    try { await api('/auth/logout', { method: 'POST' }) } catch { /* logged out anyway */ }
+    setUser(null)
+    setMe(null)
+  }, [])
 
   if (error) {
     return (
@@ -89,14 +150,23 @@ export default function App() {
         <div className="card" style={{ maxWidth: 460 }}>
           <h3>Can't reach the HireBoat backend</h3>
           <p className="muted">Start it first: open a terminal in <code>backend</code> and run <code>go run .</code>, then refresh this page.</p>
-          <button className="btn primary" onClick={refreshMe}>Retry</button>
+          <button className="btn primary" onClick={checkLogin}>Retry</button>
         </div>
       </div>
     )
   }
+  if (user === undefined) return <div className="center-screen">Loading…</div>
+  if (user === null) {
+    return (
+      <AppCtx.Provider value={{ me: null, user: null, refreshMe, toast, logout }}>
+        <Toasts items={toasts} />
+        <AuthRoutes onAuth={onAuth} />
+      </AppCtx.Provider>
+    )
+  }
   if (!me) return <div className="center-screen">Loading…</div>
 
-  const ctx = { me, refreshMe, toast }
+  const ctx = { me, user, refreshMe, toast, logout }
   return (
     <AppCtx.Provider value={ctx}>
       <Toasts items={toasts} />
@@ -108,6 +178,8 @@ export default function App() {
         <Layout>
           <Routes>
             <Route path="/" element={<Navigate to="/jobs" replace />} />
+            <Route path="/login" element={<AfterAuth />} />
+            <Route path="/register" element={<AfterAuth />} />
             <Route path="/jobs" element={<Jobs />} />
             <Route path="/jobs/:id" element={<JobDetail />} />
             <Route path="/paste-job" element={<PasteJob />} />

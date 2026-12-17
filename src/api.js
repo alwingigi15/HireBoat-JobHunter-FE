@@ -1,4 +1,14 @@
-// Tiny fetch wrapper for the HireBoat Go API (local app, no login).
+// Tiny fetch wrapper for the HireBoat Go API. The login is an HttpOnly cookie, sent automatically.
+export class ApiError extends Error {
+  constructor(message, status) {
+    super(message)
+    this.status = status
+  }
+}
+
+// Fired when the backend says "not logged in" (e.g. the session expired) – App shows the login page.
+export const LOGGED_OUT_EVENT = 'hireboat:logged-out'
+
 export async function api(path, { method = 'GET', body, form } = {}) {
   const headers = {}
   let payload
@@ -7,10 +17,13 @@ export async function api(path, { method = 'GET', body, form } = {}) {
     headers['Content-Type'] = 'application/json'
     payload = JSON.stringify(body)
   }
-  const res = await fetch(`/api${path}`, { method, headers, body: payload })
+  const res = await fetch(`/api${path}`, { method, headers, body: payload, credentials: 'same-origin' })
   if (res.status === 204) return null
   const data = await res.json().catch(() => null)
-  if (!res.ok) throw new Error(data?.error || `Request failed (${res.status})`)
+  if (!res.ok) {
+    if (res.status === 401 && !path.startsWith('/auth/')) window.dispatchEvent(new Event(LOGGED_OUT_EVENT))
+    throw new ApiError(data?.error || `Request failed (${res.status})`, res.status)
+  }
   // The backend answers {"message": "...", "data": ...} (utils.SuccessResponse): return just the data.
   return data && typeof data === 'object' && 'data' in data ? data.data : data
 }
